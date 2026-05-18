@@ -1,45 +1,60 @@
-# CFS - Cloudflare Speedtest
+# flaremeter
 
-A sleek, modern network speed test web application powered by Cloudflare's edge network. Built with Flask, D3.js, and Tailwind CSS.
+A sleek network speed test web app powered by Cloudflare's edge network. Features animated D3.js gauges, live sparklines, and history tracking.
+
+![Speed Test](https://img.shields.io/badge/speed-CF%20cdn-blue)
+![Python](https://img.shields.io/badge/python-3.11+-green)
+![Flask](https://img.shields.io/badge/flask-2.0+-lightgrey)
 
 ## Features
 
-- **Download/Upload Speed Testing** - Measures bandwidth using Cloudflare's global CDN
-- **Latency & Jitter Monitoring** - Real-time network quality metrics
-- **Animated D3.js Gauges** - Needle-style speedometers with smooth animations
-- **Live Sparkline Charts** - Visual feedback during testing
-- **History Tracking** - LocalStorage-powered test history with Chart.js visualization
-- **Server Information** - Shows connected Cloudflare PoP (Point of Presence)
+- **Download/Upload Speed** - Measures bandwidth via Cloudflare's global CDN
+- **Latency & Jitter** - Real-time network quality metrics
+- **Animated Gauges** - Smooth needle-style speedometers with car-like feel
+- **Live Sparklines** - Visual feedback during testing
+- **History Tracking** - LocalStorage + Chart.js visualization
+- **Server Info** - Shows CF PoP, client IP, and ISP
 
 ## Tech Stack
 
-- Python 3 + Flask
-- @cloudflare/speedtest (CDN)
-- Tailwind CSS (CDN)
-- Chart.js (history chart)
-- D3.js (gauges + sparklines)
+| Component | Tech |
+|-----------|------|
+| Backend | Python 3 + Flask |
+| Speed Test | @cloudflare/speedtest |
+| Styling | Tailwind CSS (CDN) |
+| History Chart | Chart.js |
+| Gauges | D3.js |
 
-## Installation
+## Quick Start
 
 ```bash
 pip install -r requirements.txt
 python app.py
 ```
 
-Open http://127.0.0.1:5000
+Open http://127.0.0.1:3000
+
+## Docker
+
+```bash
+docker build -t flaremeter .
+docker run -p 3000:3000 flaremeter
+```
 
 ## Project Structure
 
 ```
-cfs/
-├── app.py              # Flask application
-├── requirements.txt    # Python dependencies
+flaremeter/
+├── app.py                    # Flask app (port 3000)
+├── Dockerfile                # Container config
+├── requirements.txt          # Python deps
 ├── static/
+│   ├── css/style.css
 │   └── js/
-│       ├── app.js      # Main speedtest logic
-│       └── meta.js     # Server info fetcher
+│       ├── app.js            # Speed test logic
+│       └── meta.js           # Server info fetcher
 └── templates/
-    └── index.html      # Speed test UI
+    └── index.html            # UI
 ```
 
 ## License

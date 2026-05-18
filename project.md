@@ -1,38 +1,42 @@
-# CFS - Cloudflare Speedtest
+# flaremeter
 
-## Description
-Flask-based speedtest UI powered by Cloudflare's speedtest library with D3.js visualizations.
+## What It Does
+Network speed test web app using Cloudflare's edge network with animated gauges and history tracking.
 
 ## Tech Stack
 - Python 3 + Flask
-- @cloudflare/speedtest (via Skypack CDN)
-- Tailwind CSS (via CDN)
-- Chart.js (history chart)
+- @cloudflare/speedtest (CDN)
+- Tailwind CSS (CDN)
+- Chart.js (history)
 - D3.js (gauges + sparklines)
-- localStorage for history
 
 ## Current Status
-- Working: D3.js needle-style speedometer gauges
-- Working: Live sparkline charts showing latency/jitter min/max
-- Working: Speed history line chart (Chart.js)
-- Working: Results sidebar with recent tests
-- Working: Clear history button
-- Working: Server info display with /meta endpoint
+- Working: D3.js needle gauges with smooth animation
+- Working: Auto-expand gauges based on speed
+- Working: Live sparklines during test
+- Working: History chart (Chart.js)
+- Working: Dynamic unit labels (kbps/Mbps/Gbps)
+- Working: Server info display (PoP, IP, ISP)
+- Working: Privacy notice
+- Working: Docker + GHCR CI
 
 ## Goals
-- Add more gauge styling (gradients, glow effects)
-- Polish animations
+- [ ] Add dark/light theme toggle
+- [ ] Add share results feature
+- [ ] Add ping/jitter history
 
 ## Project Structure
 ```
-cfs/
+flaremeter/
 ├── app.py
+├── Dockerfile
 ├── requirements.txt
 ├── README.md
 ├── static/
+│   ├── css/style.css
 │   └── js/
-│       ├── app.js      # Main speedtest logic
-│       └── meta.js     # Server info (PoP) fetcher
+│       ├── app.js
+│       └── meta.js
 └── templates/
     └── index.html
 ```
@@ -42,10 +46,16 @@ cfs/
 pip install -r requirements.txt
 python app.py
 ```
+Port: 3000
 
-Open http://127.0.0.1:5000
+## Docker
+```bash
+docker build -t flaremeter .
+docker run -p 3000:3000 flaremeter
+```
 
 ## Recent Changes
-- Refactored JS into separate files: app.js + meta.js
-- Added server info display (Colo IATA + city) on page load
-- Fixed module/script loading order for SpeedTest library
+- Auto-expand gauges: starts at 100, grows to 200/300/500 etc
+- Smooth gauge needle animation (600ms, cubic ease-out)
+- Dynamic unit labels for all speed displays
+- Docker on port 3000, GHCR CI workflow
