@@ -2,14 +2,14 @@ const SpeedTest = window.SpeedTest;
 
 let engine = null;
 let historyChart = null;
-const GAUGE_MAX = 500;
+let GAUGE_MAX = 100;
 
 const gaugeConfig = {
     size: 200,
     needleLength: 85,
     needleWidth: 4,
     minValue: 0,
-    maxValue: GAUGE_MAX,
+    maxValue: () => GAUGE_MAX,
     startAngle: -135,
     endAngle: 135,
     ticks: 10
@@ -20,6 +20,8 @@ const jitterData = [];
 
 function createGauge(containerId, color) {
     const container = document.getElementById(containerId);
+    container.innerHTML = '';
+    
     const width = gaugeConfig.size;
     const height = gaugeConfig.size;
     const radius = width / 2 - 10;
@@ -34,7 +36,7 @@ function createGauge(containerId, color) {
         .attr('transform', `translate(${width / 2}, ${height / 2})`);
 
     const valueScale = d3.scaleLinear()
-        .domain([gaugeConfig.minValue, gaugeConfig.maxValue])
+        .domain([gaugeConfig.minValue, GAUGE_MAX])
         .range([gaugeConfig.startAngle, gaugeConfig.endAngle]);
 
     const backgroundArc = d3.arc()
@@ -47,32 +49,8 @@ function createGauge(containerId, color) {
         .attr('d', backgroundArc)
         .attr('fill', '#1e293b');
 
-    const tickValues = d3.range(gaugeConfig.ticks + 1).map(d => (d / gaugeConfig.ticks) * gaugeConfig.maxValue);
-    
-    g.selectAll('.tick-line')
-        .data(tickValues)
-        .enter()
-        .append('line')
-        .attr('class', 'tick-line')
-        .attr('x1', d => Math.cos((valueScale(d) - 90) * Math.PI / 180) * (radius + 5))
-        .attr('y1', d => Math.sin((valueScale(d) - 90) * Math.PI / 180) * (radius + 5))
-        .attr('x2', d => Math.cos((valueScale(d) - 90) * Math.PI / 180) * (radius + (d % 2 === 0 ? 16 : 12)))
-        .attr('y2', d => Math.sin((valueScale(d) - 90) * Math.PI / 180) * (radius + (d % 2 === 0 ? 16 : 12)))
-        .attr('stroke', '#475569')
-        .attr('stroke-width', d => d % 2 === 0 ? 2 : 1);
-
-    g.selectAll('.tick-label')
-        .data(tickValues.filter((_, i) => i % 2 === 0))
-        .enter()
-        .append('text')
-        .attr('x', d => Math.cos((valueScale(d) - 90) * Math.PI / 180) * (radius - 28))
-        .attr('y', d => Math.sin((valueScale(d) - 90) * Math.PI / 180) * (radius - 28))
-        .attr('text-anchor', 'middle')
-        .attr('dominant-baseline', 'middle')
-        .attr('fill', '#94a3b8')
-        .attr('font-size', '11px')
-        .attr('font-weight', '500')
-        .text(d => Math.round(d));
+    const tickGroup = g.append('g').attr('class', 'ticks');
+    const labelGroup = g.append('g').attr('class', 'labels');
 
     const needleGroup = g.append('g')
         .attr('class', 'needle-group')
@@ -88,7 +66,42 @@ function createGauge(containerId, color) {
         .attr('stroke', color)
         .attr('stroke-width', 2);
 
-    return { svg, g, needleGroup, valueScale };
+    function updateTicks() {
+        const ticks = 10;
+        const tickValues = d3.range(ticks + 1).map(d => (d / ticks) * GAUGE_MAX);
+        
+        tickGroup.selectAll('.tick-line').remove();
+        tickGroup.selectAll('.tick-line')
+            .data(tickValues)
+            .enter()
+            .append('line')
+            .attr('class', 'tick-line')
+            .attr('x1', d => Math.cos((valueScale(d) - 90) * Math.PI / 180) * (radius + 5))
+            .attr('y1', d => Math.sin((valueScale(d) - 90) * Math.PI / 180) * (radius + 5))
+            .attr('x2', d => Math.cos((valueScale(d) - 90) * Math.PI / 180) * (radius + (d % 2 === 0 ? 16 : 12)))
+            .attr('y2', d => Math.sin((valueScale(d) - 90) * Math.PI / 180) * (radius + (d % 2 === 0 ? 16 : 12)))
+            .attr('stroke', '#475569')
+            .attr('stroke-width', d => d % 2 === 0 ? 2 : 1);
+
+        labelGroup.selectAll('.tick-label').remove();
+        labelGroup.selectAll('.tick-label')
+            .data(tickValues.filter((_, i) => i % 2 === 0))
+            .enter()
+            .append('text')
+            .attr('class', 'tick-label')
+            .attr('x', d => Math.cos((valueScale(d) - 90) * Math.PI / 180) * (radius - 28))
+            .attr('y', d => Math.sin((valueScale(d) - 90) * Math.PI / 180) * (radius - 28))
+            .attr('text-anchor', 'middle')
+            .attr('dominant-baseline', 'middle')
+            .attr('fill', '#94a3b8')
+            .attr('font-size', '11px')
+            .attr('font-weight', '500')
+            .text(d => Math.round(d));
+    }
+
+    updateTicks();
+
+    return { svg, g, needleGroup, valueScale, updateTicks, color, containerId };
 }
 
 let downloadGauge, uploadGauge;
@@ -293,26 +306,24 @@ function renderResultsList(history) {
     }
 
     container.innerHTML = history.slice(0, 5).map((item, i) => `
-        <div class="bg-slate-800/50 rounded-xl p-4 border border-slate-700/30 ${i === 0 ? 'ring-1 ring-emerald-500/30' : ''}">
-            <div class="text-xs text-slate-500 mb-3">${formatDate(item.timestamp)}</div>
-            <div class="grid grid-cols-2 gap-3">
-                <div class="text-center">
-                    <div class="text-2xl font-bold text-green-400">${formatSpeed(item.download)}</div>
-                    <div class="text-xs text-slate-500 mt-1">Mbps ↓</div>
+        <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700/30 ${i === 0 ? 'ring-1 ring-emerald-500/30' : ''}">
+            <div class="text-xs text-slate-500 mb-2">${formatDate(item.timestamp)}</div>
+            <div class="grid grid-cols-4 gap-2 text-center">
+                <div>
+                    <div class="text-xl font-bold text-green-400">${formatSpeed(item.download)}</div>
+                    <div class="text-[10px] text-slate-500">Mbps ↓</div>
                 </div>
-                <div class="text-center">
-                    <div class="text-2xl font-bold text-blue-400">${formatSpeed(item.upload)}</div>
-                    <div class="text-xs text-slate-500 mt-1">Mbps ↑</div>
+                <div>
+                    <div class="text-xl font-bold text-blue-400">${formatSpeed(item.upload)}</div>
+                    <div class="text-[10px] text-slate-500">Mbps ↑</div>
                 </div>
-            </div>
-            <div class="flex justify-center gap-4 mt-3 pt-3 border-t border-slate-700/30">
-                <div class="text-center">
-                    <span class="text-xs text-slate-500">Ping</span>
-                    <div class="text-sm font-semibold text-amber-400">${formatLatency(item.latency)}</div>
+                <div>
+                    <div class="text-xl font-bold text-amber-400">${formatLatency(item.latency)}</div>
+                    <div class="text-[10px] text-slate-500">Ping</div>
                 </div>
-                <div class="text-center">
-                    <span class="text-xs text-slate-500">Jitter</span>
-                    <div class="text-sm font-semibold text-violet-400">${formatLatency(item.jitter)}</div>
+                <div>
+                    <div class="text-xl font-bold text-violet-400">${formatLatency(item.jitter)}</div>
+                    <div class="text-[10px] text-slate-500">Jitter</div>
                 </div>
             </div>
         </div>
@@ -352,16 +363,38 @@ function updateResults(results) {
 function resetGauges() {
     latencyData.length = 0;
     jitterData.length = 0;
+    GAUGE_MAX = 100;
 
     downloadGauge.needleGroup.attr('transform', `rotate(${gaugeConfig.startAngle})`);
     uploadGauge.needleGroup.attr('transform', `rotate(${gaugeConfig.startAngle})`);
+
+    downloadGauge.valueScale.domain([0, GAUGE_MAX]);
+    downloadGauge.updateTicks();
+    uploadGauge.valueScale.domain([0, GAUGE_MAX]);
+    uploadGauge.updateTicks();
 
     if (downloadChart) downloadChart.update([]);
     if (uploadChart) uploadChart.update([]);
 }
 
+function expandGaugeIfNeeded(value) {
+    if (value > GAUGE_MAX * 0.85) {
+        GAUGE_MAX = Math.ceil(value * 1.2);
+        GAUGE_MAX = Math.ceil(GAUGE_MAX / 100) * 100;
+        if (downloadGauge) {
+            downloadGauge.valueScale.domain([0, GAUGE_MAX]);
+            downloadGauge.updateTicks();
+        }
+        if (uploadGauge) {
+            uploadGauge.valueScale.domain([0, GAUGE_MAX]);
+            uploadGauge.updateTicks();
+        }
+    }
+}
+
 function updateGaugeNeedle(gaugeObj, value) {
     if (!gaugeObj || !gaugeObj.needleGroup || value == null) return;
+    expandGaugeIfNeeded(value);
     const clampedValue = Math.min(Math.max(value, 0), GAUGE_MAX);
     const angle = gaugeObj.valueScale(clampedValue);
     if (typeof angle !== 'number' || isNaN(angle)) return;
