@@ -213,9 +213,28 @@ function initGauges() {
     uploadChart = createChart('uploadChart', '#8b5cf6', 'Jitter');
 }
 
+function formatSpeedMbps(bps) {
+    return (bps / 1e6).toFixed(2);
+}
+
+function getSpeedUnit(bps) {
+    if (bps >= 1e9) return 'Gbps';
+    if (bps >= 1e6) return 'Mbps';
+    if (bps >= 1e3) return 'kbps';
+    return 'bps';
+}
+
 function formatSpeed(bps) {
     if (bps == null) return '--';
-    return (bps / 1e6).toFixed(1);
+    const kbps = bps / 1e3;
+    const mbps = bps / 1e6;
+    const gbps = bps / 1e9;
+    const tbps = bps / 1e12;
+    
+    if (tbps >= 1) return tbps.toFixed(2);
+    if (gbps >= 1) return gbps.toFixed(2);
+    if (mbps >= 1) return mbps.toFixed(1);
+    return kbps.toFixed(0);
 }
 
 function formatLatency(ms) {
@@ -293,8 +312,8 @@ function updateChart(history) {
     
     const last10 = history.slice(0, 10).reverse();
     historyChart.data.labels = last10.map(h => formatDate(h.timestamp));
-    historyChart.data.datasets[0].data = last10.map(h => parseFloat(formatSpeed(h.download)));
-    historyChart.data.datasets[1].data = last10.map(h => parseFloat(formatSpeed(h.upload)));
+    historyChart.data.datasets[0].data = last10.map(h => parseFloat(formatSpeedMbps(h.download)));
+    historyChart.data.datasets[1].data = last10.map(h => parseFloat(formatSpeedMbps(h.upload)));
     historyChart.update();
 }
 
@@ -311,11 +330,11 @@ function renderResultsList(history) {
             <div class="grid grid-cols-4 gap-2 text-center">
                 <div>
                     <div class="text-xl font-bold text-green-400">${formatSpeed(item.download)}</div>
-                    <div class="text-[10px] text-slate-500">Mbps ↓</div>
+                    <div class="text-[10px] text-slate-500">${getSpeedUnit(item.download)} ↓</div>
                 </div>
                 <div>
                     <div class="text-xl font-bold text-blue-400">${formatSpeed(item.upload)}</div>
-                    <div class="text-[10px] text-slate-500">Mbps ↑</div>
+                    <div class="text-[10px] text-slate-500">${getSpeedUnit(item.upload)} ↑</div>
                 </div>
                 <div>
                     <div class="text-xl font-bold text-amber-400">${formatLatency(item.latency)}</div>
@@ -346,7 +365,9 @@ function updateResults(results) {
     const summary = results.getSummary();
     
     document.getElementById('downloadSpeed').textContent = formatSpeed(summary.download);
+    document.getElementById('downloadUnit').textContent = getSpeedUnit(summary.download);
     document.getElementById('uploadSpeed').textContent = formatSpeed(summary.upload);
+    document.getElementById('uploadUnit').textContent = getSpeedUnit(summary.upload);
     document.getElementById('latencyVal').textContent = formatLatency(summary.latency);
     document.getElementById('jitterVal').textContent = formatLatency(summary.jitter);
 
@@ -398,7 +419,12 @@ function updateGaugeNeedle(gaugeObj, value) {
     const clampedValue = Math.min(Math.max(value, 0), GAUGE_MAX);
     const angle = gaugeObj.valueScale(clampedValue);
     if (typeof angle !== 'number' || isNaN(angle)) return;
-    gaugeObj.needleGroup.transition().duration(300).attr('transform', `rotate(${angle})`);
+    gaugeObj.needleGroup
+        .transition()
+        .duration(600)
+        .delay(50)
+        .ease(d3.easeCubicOut)
+        .attr('transform', `rotate(${angle})`);
 }
 
 let currentServerInfo = { location: '--', isp: 'Cloudflare', pop: '--' };
