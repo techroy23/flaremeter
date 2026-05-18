@@ -3,18 +3,23 @@ window.fetchServerInfo = function() {
         .then(r => r.json())
         .then(data => ({
             location: data.colo?.iata || 'CF',
-            isp: data.asOrganization || 'Cloudflare',
-            pop: data.colo?.city || data.colo?.region || 'Unknown'
+            server: data.colo?.city || 'CF Edge',
+            clientIp: data.clientIp || '--',
+            isp: data.asOrganization || 'Cloudflare'
         }))
-        .catch(() => ({ location: 'CF', isp: 'Cloudflare', pop: 'Unavailable' }));
+        .catch(() => ({ location: 'CF', server: 'Unavailable', clientIp: '--', isp: 'Unknown' }));
 };
 
 window.updateServerDisplay = function(info) {
     if (!info) return;
     const locEl = document.getElementById('serverLocation');
-    const popEl = document.getElementById('serverPop');
+    const serverEl = document.getElementById('serverPop');
+    const clientEl = document.getElementById('clientIp');
+    const ispEl = document.getElementById('serverIsp');
     if (locEl) locEl.textContent = info.location || '--';
-    if (popEl) popEl.textContent = info.pop || '--';
+    if (serverEl) serverEl.textContent = info.server || '--';
+    if (clientEl) clientEl.textContent = info.clientIp || '--';
+    if (ispEl) ispEl.textContent = info.isp || 'Unknown';
 };
 
 window.fetchServerInfo().then(info => {
