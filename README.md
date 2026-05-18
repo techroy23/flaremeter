@@ -38,7 +38,7 @@ Open http://127.0.0.1:3000
 
 ```bash
 docker build -t flaremeter .
-docker run -p 3000:3000 flaremeter
+docker run -d --name speed --restart always -p 3000:3000 ghcr.io/techroy23/flaremeter
 ```
 
 ## Project Structure
