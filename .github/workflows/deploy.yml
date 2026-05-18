@@ -20,14 +20,14 @@ jobs:
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          username: ${{ secrets.GH_USERNAME }}
+          password: ${{ secrets.GH_PAT }}
 
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: ghcr.io/${{ secrets.GH_USERNAME }}/flaremeter
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
@@ -35,6 +35,6 @@ jobs:
           context: .
           push: ${{ github.event_name == 'push' }}
           tags: |
-            ghcr.io/${{ github.repository }}:latest
-            ghcr.io/${{ github.repository }}:${{ github.sha }}
+            ghcr.io/${{ secrets.GH_USERNAME }}/flaremeter:latest
+            ghcr.io/${{ secrets.GH_USERNAME }}/flaremeter:${{ github.sha }}
           labels: ${{ steps.meta.outputs.labels }}
