@@ -302,7 +302,12 @@ function initChart() {
 }
 
 function loadHistory() {
-    const history = JSON.parse(localStorage.getItem('speedtest_history') || '[]');
+    let history = [];
+    try {
+        history = JSON.parse(localStorage.getItem('speedtest_history') || '[]');
+    } catch (e) {
+        localStorage.removeItem('speedtest_history');
+    }
     renderResultsList(history);
     updateChart(history);
 }
@@ -350,7 +355,12 @@ function renderResultsList(history) {
 }
 
 function saveResult(summary) {
-    const history = JSON.parse(localStorage.getItem('speedtest_history') || '[]');
+    let history = [];
+    try {
+        history = JSON.parse(localStorage.getItem('speedtest_history') || '[]');
+    } catch (e) {
+        history = [];
+    }
     history.unshift({
         download: summary.download,
         upload: summary.upload,
@@ -358,7 +368,11 @@ function saveResult(summary) {
         jitter: summary.jitter,
         timestamp: Date.now()
     });
-    localStorage.setItem('speedtest_history', JSON.stringify(history.slice(0, 50)));
+    try {
+        localStorage.setItem('speedtest_history', JSON.stringify(history.slice(0, 50)));
+    } catch (e) {
+        // Storage might be full or disabled
+    }
 }
 
 function updateResults(results) {
@@ -446,9 +460,7 @@ window.startTest = function() {
     serverInfoEl.classList.remove('opacity-0');
     serverInfoEl.classList.add('opacity-100');
     
-    const serverLocationEl = document.getElementById('serverLocation');
     const serverPopEl = document.getElementById('serverPop');
-    if (serverLocationEl && serverLocationEl.textContent === '--') serverLocationEl.textContent = '...';
     if (serverPopEl && serverPopEl.textContent === '--') serverPopEl.textContent = '...';
 
     fetchServerInfo().then(info => {

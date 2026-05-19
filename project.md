@@ -59,3 +59,7 @@ docker run -p 3000:3000 flaremeter
 - Smooth gauge needle animation (600ms, cubic ease-out)
 - Dynamic unit labels for all speed displays
 - Docker on port 3000, GHCR CI workflow
+- Fixed: debug mode disabled in production (app.py)
+- Fixed: race condition in meta.js server info fetch
+- Fixed: localStorage error handling in app.js
+- Fixed: removed undefined variable reference

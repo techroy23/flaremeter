@@ -22,8 +22,18 @@ window.updateServerDisplay = function(info) {
     if (ispEl) ispEl.textContent = info.isp || 'Unknown';
 };
 
-window.fetchServerInfo().then(info => {
-    window.updateServerDisplay(info);
-    const el = document.getElementById('serverInfo');
-    if (el) el.classList.replace('opacity-0', 'opacity-100');
-});
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        window.fetchServerInfo().then(info => {
+            window.updateServerDisplay(info);
+            const el = document.getElementById('serverInfo');
+            if (el) el.classList.replace('opacity-0', 'opacity-100');
+        });
+    });
+} else {
+    window.fetchServerInfo().then(info => {
+        window.updateServerDisplay(info);
+        const el = document.getElementById('serverInfo');
+        if (el) el.classList.replace('opacity-0', 'opacity-100');
+    });
+}

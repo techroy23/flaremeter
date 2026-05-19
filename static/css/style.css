@@ -9,8 +9,3 @@
 canvas {
     max-height: 224px;
 }
-
-#downloadSparkline svg, #uploadSparkline svg {
-    background: rgba(15, 23, 42, 0.5);
-    border-radius: 6px;
-}
