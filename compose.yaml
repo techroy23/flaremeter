@@ -1,0 +1,11 @@
+services:
+  flaremeter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: flaremeter:local
+    restart: unless-stopped
+    ports:
+      - "${FLAREMETER_PORT:-3000}:3000"
+    security_opt:
+      - no-new-privileges:true

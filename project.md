@@ -18,7 +18,7 @@ Network speed test web app using Cloudflare's edge network with animated gauges 
 - Working: Dynamic unit labels (kbps/Mbps/Gbps)
 - Working: Server info display (PoP, IP, ISP)
 - Working: Privacy notice
-- Working: Docker + GHCR CI
+- Working: Docker Compose + test-only CI
 
 ## Goals
 - [ ] Add dark/light theme toggle
@@ -30,6 +30,7 @@ Network speed test web app using Cloudflare's edge network with animated gauges 
 flaremeter/
 ├── app.py
 ├── Dockerfile
+├── compose.yaml
 ├── requirements.txt
 ├── README.md
 ├── static/
@@ -50,15 +51,14 @@ Port: 3000 (local development binds to loopback; Docker uses Gunicorn).
 
 ## Docker
 ```bash
-docker build -t flaremeter .
-docker run -p 3000:3000 flaremeter
+docker compose up -d --build
 ```
 
 ## Recent Changes
 - Auto-expand gauges: starts at 100, grows to 200/300/500 etc
 - Smooth gauge needle animation (600ms, cubic ease-out)
 - Dynamic unit labels for all speed displays
-- Docker on port 3000, GHCR CI workflow
+- Docker Compose on port 3000, local builds and test-only CI
 - Fixed: debug mode disabled in production (app.py)
 - Fixed: race condition in meta.js server info fetch
 - Fixed: localStorage error handling in app.js
