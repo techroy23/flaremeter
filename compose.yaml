@@ -4,6 +4,7 @@ services:
       context: .
       dockerfile: Dockerfile
     image: flaremeter:local
+    network_mode: bridge
     restart: unless-stopped
     ports:
       - "${FLAREMETER_PORT:-3000}:3000"

@@ -42,7 +42,7 @@ cd flaremeter
 docker compose up -d --build
 ```
 
-Open http://localhost:3000 (or your server's address on port 3000). The image is built locally; no GHCR image or registry credentials are required. To change the host port, set `FLAREMETER_PORT` in a local `.env` file.
+Open http://localhost:3000 (or your server's address on port 3000). The image is built locally; no GHCR image or registry credentials are required. The service uses Docker's built-in `bridge` network rather than creating a Compose project network. To change the host port, set `FLAREMETER_PORT` in a local `.env` file.
 
 To update:
 
