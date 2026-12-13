@@ -34,20 +34,37 @@ python app.py
 
 Open http://127.0.0.1:3000
 
-## Docker
+## Docker Compose
 
 ```bash
-docker build -t flaremeter .
-docker run -d --name speed --restart always -p 3000:3000 flaremeter
+git clone https://github.com/techroy23/flaremeter.git
+cd flaremeter
+docker compose up -d --build
 ```
 
-The local Python command is for development only and binds to loopback. Docker runs Gunicorn as an unprivileged user; set `PORT` and map the corresponding container port if needed. For a public deployment, terminate HTTPS at a trusted reverse proxy and configure HSTS there.
+Open http://localhost:3000 (or your server's address on port 3000). The image is built locally; no GHCR image or registry credentials are required. To change the host port, set `FLAREMETER_PORT` in a local `.env` file.
+
+To update:
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+To view logs or stop the service:
+
+```bash
+docker compose logs -f
+docker compose down
+```
+
+The local Python command is for development only and binds to loopback. Docker Compose runs Gunicorn as an unprivileged user on container port 3000. For a public deployment, terminate HTTPS at a trusted reverse proxy and configure HSTS there.
 
 ## Security & privacy
 
 - Speed tests use the visitor's connection directly to Cloudflare, which receives IP information and completed measurement results. History stays in browser local storage. Hosting infrastructure and asset CDNs may receive ordinary connection information.
 - Browser assets are version-pinned but still externally hosted. The script/style CSP is report-only while Tailwind's runtime CDN remains; the framing, base, form and object restrictions are enforced. A fully self-hosted frontend with integrity-verified assets is a follow-up.
-- GHCR publishing uses the repository's short-lived `GITHUB_TOKEN` only after main-branch tests pass. If an existing package rejects publishing, grant this repository Actions access in its package settings.
+- GitHub Actions runs tests and builds the Compose service locally on the runner; it never publishes an image.
 - Run the checks with `python -m unittest discover -s tests` and `node --test tests/history.test.cjs`.
 
 ## Project Structure
@@ -56,6 +73,7 @@ The local Python command is for development only and binds to loopback. Docker r
 flaremeter/
 ├── app.py                    # Flask app (port 3000)
 ├── Dockerfile                # Container config
+├── compose.yaml              # Local deployment
 ├── requirements.txt          # Python deps
 ├── static/
 │   ├── css/style.css
