@@ -1,6 +1,9 @@
 window.fetchServerInfo = function() {
-    return fetch('https://speed.cloudflare.com/meta', { mode: 'cors', credentials: 'omit' })
-        .then(r => r.json())
+    return fetch('https://speed.cloudflare.com/meta', { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) })
+        .then(r => {
+            if (!r.ok) throw new Error('Metadata unavailable');
+            return r.json();
+        })
         .then(data => ({
             location: data.colo?.iata || 'CF',
             server: data.colo?.city || 'CF Edge',

@@ -4,7 +4,7 @@ A sleek network speed test web app powered by Cloudflare's edge network. Feature
 
 ![Speed Test](https://img.shields.io/badge/speed-CF%20cdn-blue)
 ![Python](https://img.shields.io/badge/python-3.11+-green)
-![Flask](https://img.shields.io/badge/flask-2.0+-lightgrey)
+![Flask](https://img.shields.io/badge/flask-3.1.3-lightgrey)
 
 ## Features
 
@@ -19,7 +19,7 @@ A sleek network speed test web app powered by Cloudflare's edge network. Feature
 
 | Component | Tech |
 |-----------|------|
-| Backend | Python 3 + Flask |
+| Backend | Python 3 + Flask / Gunicorn |
 | Speed Test | @cloudflare/speedtest |
 | Styling | Tailwind CSS (CDN) |
 | History Chart | Chart.js |
@@ -38,8 +38,17 @@ Open http://127.0.0.1:3000
 
 ```bash
 docker build -t flaremeter .
-docker run -d --name speed --restart always -p 3000:3000 ghcr.io/techroy23/flaremeter
+docker run -d --name speed --restart always -p 3000:3000 flaremeter
 ```
+
+The local Python command is for development only and binds to loopback. Docker runs Gunicorn as an unprivileged user; set `PORT` and map the corresponding container port if needed. For a public deployment, terminate HTTPS at a trusted reverse proxy and configure HSTS there.
+
+## Security & privacy
+
+- Speed tests use the visitor's connection directly to Cloudflare, which receives IP information and completed measurement results. History stays in browser local storage. Hosting infrastructure and asset CDNs may receive ordinary connection information.
+- Browser assets are version-pinned but still externally hosted. The script/style CSP is report-only while Tailwind's runtime CDN remains; the framing, base, form and object restrictions are enforced. A fully self-hosted frontend with integrity-verified assets is a follow-up.
+- GHCR publishing uses the repository's short-lived `GITHUB_TOKEN` only after main-branch tests pass. If an existing package rejects publishing, grant this repository Actions access in its package settings.
+- Run the checks with `python -m unittest discover -s tests` and `node --test tests/history.test.cjs`.
 
 ## Project Structure
 
