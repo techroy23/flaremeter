@@ -1,5 +1,3 @@
-const SpeedTest = window.SpeedTest;
-
 let engine = null;
 let historyChart = null;
 let GAUGE_MAX = 100;
@@ -213,11 +211,17 @@ function initGauges() {
     uploadChart = createChart('uploadChart', '#8b5cf6', 'Jitter');
 }
 
+function isMetric(value) {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
 function formatSpeedMbps(bps) {
-    return (bps / 1e6).toFixed(2);
+    return isMetric(bps) ? (bps / 1e6).toFixed(2) : null;
 }
 
 function getSpeedUnit(bps) {
+    if (!isMetric(bps)) return '';
+    if (bps >= 1e12) return 'Tbps';
     if (bps >= 1e9) return 'Gbps';
     if (bps >= 1e6) return 'Mbps';
     if (bps >= 1e3) return 'kbps';
@@ -225,7 +229,7 @@ function getSpeedUnit(bps) {
 }
 
 function formatSpeed(bps) {
-    if (bps == null) return '--';
+    if (!isMetric(bps)) return '--';
     const kbps = bps / 1e3;
     const mbps = bps / 1e6;
     const gbps = bps / 1e9;
@@ -234,11 +238,12 @@ function formatSpeed(bps) {
     if (tbps >= 1) return tbps.toFixed(2);
     if (gbps >= 1) return gbps.toFixed(2);
     if (mbps >= 1) return mbps.toFixed(1);
-    return kbps.toFixed(0);
+    if (kbps >= 1) return kbps.toFixed(0);
+    return bps.toFixed(0);
 }
 
 function formatLatency(ms) {
-    if (ms == null) return '--';
+    if (!isMetric(ms)) return '--';
     return ms.toFixed(0);
 }
 
@@ -301,13 +306,34 @@ function initChart() {
     });
 }
 
-function loadHistory() {
-    let history = [];
-    try {
-        history = JSON.parse(localStorage.getItem('speedtest_history') || '[]');
-    } catch (e) {
-        localStorage.removeItem('speedtest_history');
+const HISTORY_KEY = 'speedtest_history';
+const HISTORY_LIMIT = 50;
+
+function normalizeResult(item) {
+    if (!item || typeof item !== 'object' || Array.isArray(item) ||
+        !Number.isSafeInteger(item.timestamp) || item.timestamp < 0 ||
+        !Number.isFinite(new Date(item.timestamp).getTime())) return null;
+    const result = { timestamp: item.timestamp };
+    for (const key of ['download', 'upload', 'latency', 'jitter']) {
+        result[key] = isMetric(item[key]) ? item[key] : null;
     }
+    return result;
+}
+
+function readHistory() {
+    try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        if (!raw || raw.length > 100000) return [];
+        const data = JSON.parse(raw);
+        if (!Array.isArray(data)) return [];
+        return data.slice(0, HISTORY_LIMIT).map(normalizeResult).filter(Boolean);
+    } catch {
+        return [];
+    }
+}
+
+function loadHistory() {
+    const history = readHistory();
     renderResultsList(history);
     updateChart(history);
 }
@@ -317,61 +343,53 @@ function updateChart(history) {
     
     const last10 = history.slice(0, 10).reverse();
     historyChart.data.labels = last10.map(h => formatDate(h.timestamp));
-    historyChart.data.datasets[0].data = last10.map(h => parseFloat(formatSpeedMbps(h.download)));
-    historyChart.data.datasets[1].data = last10.map(h => parseFloat(formatSpeedMbps(h.upload)));
+    historyChart.data.datasets[0].data = last10.map(h => isMetric(h.download) ? h.download / 1e6 : null);
+    historyChart.data.datasets[1].data = last10.map(h => isMetric(h.upload) ? h.upload / 1e6 : null);
     historyChart.update();
 }
 
 function renderResultsList(history) {
     const container = document.getElementById('resultsList');
+    container.replaceChildren();
+    function element(tag, classes, value) {
+        const el = document.createElement(tag);
+        el.className = classes;
+        if (value !== undefined) el.textContent = value;
+        return el;
+    }
     if (history.length === 0) {
-        container.innerHTML = '<div class="text-slate-600 text-center py-8 text-sm">No tests performed yet</div>';
+        container.append(element('div', 'text-slate-600 text-center py-8 text-sm', 'No tests performed yet'));
         return;
     }
-
-    container.innerHTML = history.slice(0, 5).map((item, i) => `
-        <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700/30 ${i === 0 ? 'ring-1 ring-emerald-500/30' : ''}">
-            <div class="text-xs text-slate-500 mb-2">${formatDate(item.timestamp)}</div>
-            <div class="grid grid-cols-4 gap-2 text-center">
-                <div>
-                    <div class="text-xl font-bold text-green-400">${formatSpeed(item.download)}</div>
-                    <div class="text-[10px] text-slate-500">${getSpeedUnit(item.download)} ↓</div>
-                </div>
-                <div>
-                    <div class="text-xl font-bold text-blue-400">${formatSpeed(item.upload)}</div>
-                    <div class="text-[10px] text-slate-500">${getSpeedUnit(item.upload)} ↑</div>
-                </div>
-                <div>
-                    <div class="text-xl font-bold text-amber-400">${formatLatency(item.latency)}</div>
-                    <div class="text-[10px] text-slate-500">Ping</div>
-                </div>
-                <div>
-                    <div class="text-xl font-bold text-violet-400">${formatLatency(item.jitter)}</div>
-                    <div class="text-[10px] text-slate-500">Jitter</div>
-                </div>
-            </div>
-        </div>
-    `).join('');
+    history.slice(0, 5).forEach((item, i) => {
+        const card = element('div', 'bg-slate-800/50 rounded-xl p-3 border border-slate-700/30' +
+            (i === 0 ? ' ring-1 ring-emerald-500/30' : ''));
+        card.append(element('div', 'text-xs text-slate-500 mb-2', formatDate(item.timestamp)));
+        const grid = element('div', 'grid grid-cols-4 gap-2 text-center');
+        for (const [value, label, color] of [
+            [formatSpeed(item.download), getSpeedUnit(item.download) + ' ↓', 'text-green-400'],
+            [formatSpeed(item.upload), getSpeedUnit(item.upload) + ' ↑', 'text-blue-400'],
+            [formatLatency(item.latency), 'Ping', 'text-amber-400'],
+            [formatLatency(item.jitter), 'Jitter', 'text-violet-400']
+        ]) {
+            const cell = element('div', '');
+            cell.append(element('div', 'text-xl font-bold ' + color, value),
+                element('div', 'text-[10px] text-slate-500', label));
+            grid.append(cell);
+        }
+        card.append(grid);
+        container.append(card);
+    });
 }
 
 function saveResult(summary) {
-    let history = [];
+    const item = normalizeResult({ ...summary, timestamp: Date.now() });
+    if (!item) return;
+    const history = [item, ...readHistory()].slice(0, HISTORY_LIMIT);
     try {
-        history = JSON.parse(localStorage.getItem('speedtest_history') || '[]');
-    } catch (e) {
-        history = [];
-    }
-    history.unshift({
-        download: summary.download,
-        upload: summary.upload,
-        latency: summary.latency,
-        jitter: summary.jitter,
-        timestamp: Date.now()
-    });
-    try {
-        localStorage.setItem('speedtest_history', JSON.stringify(history.slice(0, 50)));
-    } catch (e) {
-        // Storage might be full or disabled
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch {
+        // Storage might be full or disabled.
     }
 }
 
@@ -385,11 +403,11 @@ function updateResults(results) {
     document.getElementById('latencyVal').textContent = formatLatency(summary.latency);
     document.getElementById('jitterVal').textContent = formatLatency(summary.jitter);
 
-    latencyData.push(summary.latency);
-    jitterData.push(summary.jitter);
+    if (isMetric(summary.latency)) latencyData.push(summary.latency);
+    if (isMetric(summary.jitter)) jitterData.push(summary.jitter);
 
-    updateGaugeNeedle(downloadGauge, parseFloat(formatSpeed(summary.download)));
-    updateGaugeNeedle(uploadGauge, parseFloat(formatSpeed(summary.upload)));
+    if (isMetric(summary.download)) updateGaugeNeedle(downloadGauge, summary.download / 1e6);
+    if (isMetric(summary.upload)) updateGaugeNeedle(uploadGauge, summary.upload / 1e6);
 
     if (downloadChart) downloadChart.update(latencyData);
     if (uploadChart) uploadChart.update(jitterData);
@@ -428,7 +446,7 @@ function expandGaugeIfNeeded(value) {
 }
 
 function updateGaugeNeedle(gaugeObj, value) {
-    if (!gaugeObj || !gaugeObj.needleGroup || value == null) return;
+    if (!gaugeObj || !gaugeObj.needleGroup || !isMetric(value)) return;
     expandGaugeIfNeeded(value);
     const clampedValue = Math.min(Math.max(value, 0), GAUGE_MAX);
     const angle = gaugeObj.valueScale(clampedValue);
@@ -443,10 +461,9 @@ function updateGaugeNeedle(gaugeObj, value) {
 
 let currentServerInfo = { location: '--', isp: 'Cloudflare', pop: '--' };
 
-window.startTest = function() {
-    if (engine && engine.isRunning) return;
-
+window.startTest = async function() {
     const startBtn = document.getElementById('startBtn');
+    if (startBtn.disabled || (engine && engine.isRunning)) return;
     startBtn.disabled = true;
     startBtn.textContent = 'Testing...';
     resetGauges();
@@ -468,52 +485,71 @@ window.startTest = function() {
         updateServerDisplay(info);
     });
 
-    engine = new SpeedTest({
-        autoStart: true,
-        measurements: [
-            { type: 'latency', numPackets: 1 },
-            { type: 'latency', numPackets: 25 },
-            { type: 'download', bytes: 5e5, count: 8 },
-            { type: 'upload', bytes: 5e5, count: 8 },
-            { type: 'download', bytes: 1e6, count: 8 },
-            { type: 'upload', bytes: 1e6, count: 8 },
-            { type: 'download', bytes: 1e7, count: 4 },
-            { type: 'upload', bytes: 1e7, count: 4 },
-            { type: 'download', bytes: 1e8, count: 2 },
-            { type: 'upload', bytes: 1e8, count: 2 },
-            { type: 'download', bytes: 2.56e8, count: 1 },
-            { type: 'upload', bytes: 2.56e8, count: 1 },
-            { type: 'download', bytes: 5.12e8, count: 1 },
-            { type: 'upload', bytes: 5.12e8, count: 1 }
-        ]
-    });
+    try {
+        const { default: SpeedTest } = await import('https://cdn.jsdelivr.net/npm/@cloudflare/speedtest@1.17.0/dist/speedtest.js');
+        engine = new SpeedTest({
+            autoStart: false,
+            measurements: [
+                { type: 'latency', numPackets: 1 },
+                { type: 'latency', numPackets: 25 },
+                { type: 'download', bytes: 5e5, count: 8 },
+                { type: 'upload', bytes: 5e5, count: 8 },
+                { type: 'download', bytes: 1e6, count: 8 },
+                { type: 'upload', bytes: 1e6, count: 8 },
+                { type: 'download', bytes: 1e7, count: 4 },
+                { type: 'upload', bytes: 1e7, count: 4 },
+                { type: 'download', bytes: 1e8, count: 2 },
+                { type: 'upload', bytes: 1e8, count: 2 },
+                { type: 'download', bytes: 2.56e8, count: 1 },
+                { type: 'upload', bytes: 2.56e8, count: 1 },
+                { type: 'download', bytes: 5.12e8, count: 1 },
+                { type: 'upload', bytes: 5.12e8, count: 1 }
+            ]
+        });
 
-    engine.onResultsChange = ({ type }) => {
-        updateResults(engine.results);
-    };
+        const activeEngine = engine;
+        engine.onResultsChange = () => {
+            if (engine === activeEngine) updateResults(activeEngine.results);
+        };
 
-    engine.onFinish = (results) => {
-        const summary = results.getSummary();
-        
-        saveResult(summary);
-        updateResults(results);
-        
-        loadHistory();
+        engine.onFinish = (results) => {
+            if (engine !== activeEngine) return;
+            engine = null;
+            const summary = results.getSummary();
+            
+            saveResult(summary);
+            updateResults(results);
+            
+            loadHistory();
 
-        startBtn.disabled = false;
-        startBtn.textContent = 'Run Test';
-    };
+            startBtn.disabled = false;
+            startBtn.textContent = 'Run Test';
+        };
 
-    engine.onError = (e) => {
-        const serverPopEl = document.getElementById('serverPop');
+        engine.onError = () => {
+            if (engine !== activeEngine) return;
+            engine = null;
+            activeEngine.pause();
+            const serverPopEl = document.getElementById('serverPop');
+            if (serverPopEl) serverPopEl.textContent = 'Error';
+            startBtn.disabled = false;
+            startBtn.textContent = 'Run Test';
+        };
+        activeEngine.play();
+    } catch {
+        if (engine) {
+            const failedEngine = engine;
+            engine = null;
+            failedEngine.pause();
+        }
         if (serverPopEl) serverPopEl.textContent = 'Error';
         startBtn.disabled = false;
         startBtn.textContent = 'Run Test';
-    };
+    }
 };
 
 window.clearHistory = function() {
-    localStorage.removeItem('speedtest_history');
+    try { localStorage.removeItem(HISTORY_KEY); } catch { /* Storage unavailable. */ }
     loadHistory();
     resetGauges();
     document.getElementById('downloadSpeed').textContent = '--';
@@ -523,7 +559,16 @@ window.clearHistory = function() {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('dismissPrivacyBtn').addEventListener('click', () => document.getElementById('privacyNotice')?.remove());
+    if (typeof d3 === 'undefined' || typeof Chart === 'undefined') {
+        document.getElementById('startBtn').textContent = 'Libraries unavailable';
+        return;
+    }
     initGauges();
     initChart();
     loadHistory();
+    const startBtn = document.getElementById('startBtn');
+    startBtn.addEventListener('click', window.startTest);
+    startBtn.disabled = false;
+    document.getElementById('clearHistoryBtn').addEventListener('click', window.clearHistory);
 });

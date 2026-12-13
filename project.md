@@ -4,7 +4,7 @@
 Network speed test web app using Cloudflare's edge network with animated gauges and history tracking.
 
 ## Tech Stack
-- Python 3 + Flask
+- Python 3 + Flask / Gunicorn
 - @cloudflare/speedtest (CDN)
 - Tailwind CSS (CDN)
 - Chart.js (history)
@@ -46,7 +46,7 @@ flaremeter/
 pip install -r requirements.txt
 python app.py
 ```
-Port: 3000
+Port: 3000 (local development binds to loopback; Docker uses Gunicorn).
 
 ## Docker
 ```bash
